@@ -195,6 +195,7 @@ class DemoStore:
                 "status": status,
                 "currency": "USD",
                 "date_created": _iso(created),
+                "date_created_gmt": _iso(created),
                 "date_paid": _iso(created + timedelta(minutes=2)) if status not in ("pending", "failed") else None,
                 "date_completed": _iso(created + timedelta(days=2)) if status == "completed" else None,
                 "total": str(subtotal + shipping),
@@ -328,10 +329,13 @@ class DemoStore:
         if status != "any":
             wanted = set(status.split(","))
             items = [o for o in items if o["status"] in wanted]
+        # Like the real API: dates_are_gmt=true compares against the GMT field. The demo store
+        # runs in UTC, so both fields hold the same value.
+        field = "date_created_gmt" if params.get("dates_are_gmt") == "true" else "date_created"
         if after := params.get("after"):
-            items = [o for o in items if o["date_created"] > after[:19]]
+            items = [o for o in items if o[field] > after[:19]]
         if before := params.get("before"):
-            items = [o for o in items if o["date_created"] < before[:19]]
+            items = [o for o in items if o[field] < before[:19]]
         if q := params.get("search", "").lower():
             items = [
                 o

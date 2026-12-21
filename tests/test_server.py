@@ -220,3 +220,27 @@ async def test_low_stock_report_limits_parallel_requests(store, monkeypatch):
     async with Client(build_server(settings, WooClient(settings, transport=transport))) as c:
         report = await call(c, "low_stock_report", threshold=3)
     assert report["items"] and transport.peak == 2
+
+
+async def test_period_filters_are_sent_as_gmt(store):
+    import httpx
+
+    from woo_mcp.client import WooClient
+    from woo_mcp.config import Settings
+    from woo_mcp.demo import DEMO_URL
+    from woo_mcp.server import build_server
+
+    sent: list[httpx.URL] = []
+
+    class Recording(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+            sent.append(request.url)
+            return await store.transport.handle_async_request(request)
+
+    settings = Settings(store_url=DEMO_URL, demo=True)
+    async with Client(build_server(settings, WooClient(settings, transport=Recording()))) as c:
+        await call(c, "list_orders", days=7)
+        await call(c, "sales_report", days=7)
+    order_calls = [u for u in sent if u.path.endswith("/orders")]
+    assert len(order_calls) >= 2
+    assert all(u.params.get("dates_are_gmt") == "true" and "after" in u.params for u in order_calls)

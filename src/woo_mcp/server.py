@@ -37,6 +37,8 @@ WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent
 
 
 def _since(days: int) -> str:
+    """Start of a period ending now, in UTC. Send it with dates_are_gmt=true: without that
+    flag WooCommerce reads `after` in the store's own time zone."""
     return (datetime.now(UTC) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S")
 
 
@@ -183,6 +185,7 @@ def build_server(settings: Settings, client: WooClient | None = None) -> MCPServ
         params = {
             "status": status,
             "after": _since(days) if days else None,
+            "dates_are_gmt": "true" if days else None,
             "search": customer,
             "product": product_id,
             "per_page": limit,
@@ -206,7 +209,7 @@ def build_server(settings: Settings, client: WooClient | None = None) -> MCPServ
     ) -> dict[str, Any]:
         """Revenue, refunds, order count, average order value, best sellers and daily totals for a period."""
         end = datetime.now(UTC)
-        orders = await call(woo.get_all("/orders", limit=5000, status="any", after=_since(days)))
+        orders = await call(woo.get_all("/orders", limit=5000, status="any", after=_since(days), dates_are_gmt="true"))
         report = analytics.sales_report(orders, (end - timedelta(days=days)).date(), end.date(), top)
         if len(orders) >= 5000:
             report["note"] = "Only the newest 5000 orders were counted. Use a shorter period for exact totals."
