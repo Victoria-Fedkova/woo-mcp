@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "woo-mcp"
+version = "0.1.0"
+description = "MCP server that lets Claude and other AI assistants read and manage a WooCommerce store"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Victoria Fedkova" }]
+keywords = ["mcp", "woocommerce", "wordpress", "ai", "claude", "model-context-protocol"]
+dependencies = [
+    "mcp>=2.4,<3",
+    "httpx>=0.28",
+    "pydantic>=2.12",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "anyio>=4.9", "ruff>=0.8"]
+
+[project.scripts]
+woo-mcp = "woo_mcp.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/woo_mcp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["live: runs against a real WooCommerce store (needs WOO_LIVE_TEST=1)"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
