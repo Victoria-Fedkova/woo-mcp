@@ -30,6 +30,8 @@ OrderStatus = Literal["any", "pending", "processing", "on-hold", "completed", "c
 # httpx logs every request at INFO, which would leak URLs into the client log.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
+MAX_PARALLEL_REQUESTS = 5
+
 READ = ToolAnnotations(read_only_hint=True, open_world_hint=True)
 WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True)
 
@@ -137,9 +139,16 @@ def build_server(settings: Settings, client: WooClient | None = None) -> MCPServ
                         "stock_status": p.get("stock_status"),
                     }
                 )
-        variation_lists = await asyncio.gather(
-            *(call(woo.get_all(f"/products/{p['id']}/variations", limit=200)) for p in variable)
-        )
+        # A store can have hundreds of variable products: fetch their variations a few at a
+        # time so the report doesn't trip the host's rate limiting.
+        gate = asyncio.Semaphore(MAX_PARALLEL_REQUESTS)
+
+        async def variations_of(product_id: int) -> list[dict[str, Any]]:
+            async with gate:
+                result: list[dict[str, Any]] = await call(woo.get_all(f"/products/{product_id}/variations", limit=200))
+                return result
+
+        variation_lists = await asyncio.gather(*(variations_of(p["id"]) for p in variable))
         for parent, variations in zip(variable, variation_lists, strict=True):
             for v in variations:
                 if analytics.is_low_stock(v, threshold):

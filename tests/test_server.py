@@ -181,3 +181,42 @@ async def test_each_server_gets_its_own_demo_data(store):
     from woo_mcp.demo import DemoStore
 
     assert DemoStore().products[101]["stock_quantity"] == 42
+
+
+async def test_low_stock_report_limits_parallel_requests(store, monkeypatch):
+    import anyio
+    import httpx
+
+    from woo_mcp import server as server_module
+    from woo_mcp.client import WooClient
+    from woo_mcp.config import Settings
+    from woo_mcp.demo import DEMO_URL
+    from woo_mcp.server import build_server
+
+    class Tracking(httpx.AsyncBaseTransport):
+        def __init__(self, inner: httpx.AsyncBaseTransport) -> None:
+            self.inner, self.active, self.peak = inner, 0, 0
+
+        async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+            try:
+                await anyio.sleep(0.01)
+                return await self.inner.handle_async_request(request)
+            finally:
+                self.active -= 1
+
+    import copy
+
+    for n in range(1, 7):  # six more variable products, so there is something to run in parallel
+        clone = copy.deepcopy(store.products[120])
+        clone.update(id=120 + n * 100, name=f"Mug {n}")
+        store.products[clone["id"]] = clone
+        store.variations[clone["id"]] = copy.deepcopy(store.variations[120])
+
+    monkeypatch.setattr(server_module, "MAX_PARALLEL_REQUESTS", 2)
+    transport = Tracking(store.transport)
+    settings = Settings(store_url=DEMO_URL, demo=True)
+    async with Client(build_server(settings, WooClient(settings, transport=transport))) as c:
+        report = await call(c, "low_stock_report", threshold=3)
+    assert report["items"] and transport.peak == 2
