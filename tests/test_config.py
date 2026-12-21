@@ -39,3 +39,13 @@ def test_reads_env_file_without_overriding_real_env(tmp_path, monkeypatch):
     assert settings.consumer_secret == "cs_file"
     assert settings.api_base == "https://from-file.example/wp-json/wc/v3"
     assert settings.allow_writes is False
+
+
+def test_http_refuses_public_bind_without_opt_in(capsys):
+    import pytest
+
+    from woo_mcp.__main__ import main
+
+    with pytest.raises(SystemExit) as exc:
+        main(["--demo", "--http", "--host", "0.0.0.0"])
+    assert exc.value.code == 2 and "--allow-remote" in capsys.readouterr().err

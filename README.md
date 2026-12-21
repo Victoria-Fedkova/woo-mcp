@@ -122,7 +122,9 @@ claude mcp add woocommerce -- /path/to/woo-mcp/.venv/bin/woo-mcp --demo
 | `WOO_VERIFY_SSL` | `true` | Set `false` only for a local store with a self-signed certificate |
 
 The variables can also go in a `.env` file in the working directory (see `.env.example`).
-`woo-mcp --http --port 8000` serves Streamable HTTP instead of stdio.
+`woo-mcp --http --port 8000` serves Streamable HTTP instead of stdio, on `127.0.0.1` by default.
+The HTTP endpoint has no authentication of its own, so binding it to another address is refused
+unless you pass `--allow-remote`; do that only behind a reverse proxy that authenticates callers.
 
 ## A real test store in Docker
 
