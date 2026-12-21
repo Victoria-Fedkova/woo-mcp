@@ -2,6 +2,7 @@
 
 [![tests](https://github.com/Victoria-Fedkova/woo-mcp/actions/workflows/tests.yml/badge.svg)](https://github.com/Victoria-Fedkova/woo-mcp/actions/workflows/tests.yml)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
+![mypy](https://img.shields.io/badge/mypy-strict-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
 ![WooCommerce MCP Server](docs/cover.png)
@@ -137,9 +138,10 @@ to use. Remove it with `docker compose -f dev/docker-compose.yml down -v`.
 
 ```bash
 pip install -e ".[dev]"
-pytest                                  # 37 tests, no network
+pytest                                  # 40 tests, no network
 WOO_LIVE_TEST=1 pytest -m live          # against the store in .env
 ruff check . && ruff format --check .
+mypy                                    # strict mode
 ```
 
 How it fits together:

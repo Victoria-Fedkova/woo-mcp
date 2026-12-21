@@ -13,15 +13,30 @@ import copy
 import json
 import random
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, TypedDict
 
 import httpx
 
 DEMO_URL = "https://demo-store.example"
 
-CATEGORIES = [
+
+class Category(TypedDict):
+    id: int
+    name: str
+    slug: str
+
+
+class MugSpec(TypedDict):
+    id: int
+    name: str
+    sku: str
+    category: int
+
+
+CATEGORIES: list[Category] = [
     {"id": 11, "name": "Coffee", "slug": "coffee"},
     {"id": 12, "name": "Tea", "slug": "tea"},
     {"id": 13, "name": "Brewing gear", "slug": "brewing-gear"},
@@ -43,7 +58,7 @@ _SIMPLE = [
     (111, "Gift Card", "GIFT", 14, "25.00", None, None),
 ]
 
-_MUG = {"id": 120, "name": "Ceramic Mug", "sku": "MERCH-MUG", "category": 14}
+_MUG: MugSpec = {"id": 120, "name": "Ceramic Mug", "sku": "MERCH-MUG", "category": 14}
 _MUG_VARIATIONS = [
     (121, "White", "MUG-WHT", "15.00", 21),
     (122, "Black", "MUG-BLK", "15.00", 1),
@@ -78,7 +93,7 @@ def _iso(dt: datetime) -> str:
 
 def _product(pid: int, name: str, sku: str, cat: int, price: str, stock: int | None, low: int | None) -> dict[str, Any]:
     managed = stock is not None
-    status = "instock" if not managed or stock > 0 else "outofstock"
+    status = "outofstock" if stock is not None and stock <= 0 else "instock"
     category = next(c for c in CATEGORIES if c["id"] == cat)
     return {
         "id": pid,
@@ -150,7 +165,7 @@ class DemoStore:
             created = self.now - timedelta(days=rng.uniform(0, 40), hours=rng.uniform(0, 5))
             first, last, email, city, state, country = rng.choice(_CUSTOMERS)
             status = rng.choices(statuses, weights)[0]
-            items = []
+            items: list[dict[str, Any]] = []
             for product in rng.sample(sellable, rng.choice([1, 1, 2, 2, 3])):
                 qty = rng.choice([1, 1, 1, 2, 3])
                 items.append(
@@ -241,7 +256,7 @@ class DemoStore:
         path = request.url.path.split("/wp-json/wc/v3", 1)[-1].rstrip("/")
         params = dict(request.url.params)
         body = json.loads(request.content) if request.content else {}
-        routes = [
+        routes: list[tuple[str, str, Callable[..., Any]]] = [
             ("GET", r"/products", self._list_products),
             ("GET", r"/products/categories", self._list_categories),
             ("GET", r"/products/(\d+)", self._get_product),

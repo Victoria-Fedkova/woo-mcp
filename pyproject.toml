@@ -18,7 +18,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "anyio>=4.9", "ruff>=0.8"]
+dev = ["pytest>=8", "anyio>=4.9", "ruff>=0.8", "mypy>=1.13"]
 
 [project.scripts]
 woo-mcp = "woo_mcp.__main__:main"
@@ -29,6 +29,11 @@ packages = ["src/woo_mcp"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["live: runs against a real WooCommerce store (needs WOO_LIVE_TEST=1)"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src"]
 
 [tool.ruff]
 line-length = 120
