@@ -67,9 +67,15 @@ def build_server(settings: Settings, client: WooClient | None = None) -> MCPServ
     async def category_id(name: str) -> int:
         cats = await call(woo.get("/products/categories", search=name, per_page=20))
         exact = [c for c in cats if c["name"].lower() == name.lower() or c["slug"] == name.lower()]
-        if not (exact or cats):
+        matches = exact or cats
+        if not matches:
             raise ToolError(f"No product category matches '{name}'.")
-        return (exact or cats)[0]["id"]
+        if len(matches) > 1:
+            # Don't guess: a wrong category silently gives wrong answers. Let the model pick.
+            names = ", ".join(f"'{c['name']}'" for c in matches)
+            raise ToolError(f"Several categories match '{name}': {names}. Call again with the exact name.")
+        category: int = matches[0]["id"]
+        return category
 
     # ----- read tools -------------------------------------------------------
     @server.tool(title="Store overview", annotations=READ)

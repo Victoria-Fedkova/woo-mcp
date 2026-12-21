@@ -73,6 +73,14 @@ async def test_unknown_category_is_a_clear_error(client):
     assert "No product category matches 'Furniture'" in result.content[0].text
 
 
+async def test_category_partial_match_and_ambiguity(client):
+    coffee = await call(client, "search_products", category="coff")  # one partial match: used
+    assert coffee["total_matches"] > 0
+    result = await client.call_tool("search_products", {"category": "r"})  # Brewing gear, Merch
+    assert result.is_error
+    assert "Several categories match 'r'" in result.content[0].text
+
+
 async def test_trimmed_product_has_no_raw_api_noise(client):
     product = await call(client, "get_product", product_id=101)
     assert product["short_description"] == "Ethiopia Yirgacheffe, 250 g. Demo product."
